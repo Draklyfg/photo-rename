@@ -7,6 +7,7 @@ suffixes, collisions — so the user can read exactly what would happen
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -101,9 +102,23 @@ class Plan:
 
 
 def collect_files(paths, recursive: bool) -> tuple[list[Path], list[Skipped]]:
-    """Expand files and folders into a flat list of candidate photos."""
+    """Expand files and folders into a flat list of candidate photos.
+
+    The same path given twice (a folder plus a file inside it, or the
+    same argument repeated) is only collected once — otherwise the
+    plan would list the file twice and the second entry could only
+    fail, because the first rename already moved it.
+    """
     files: list[Path] = []
     skipped: list[Skipped] = []
+    seen: set[str] = set()
+
+    def note_skipped(path: Path, reason: str) -> None:
+        key = os.path.abspath(path)
+        if key not in seen:
+            seen.add(key)
+            skipped.append(Skipped(path, reason))
+
     for raw in paths:
         path = Path(raw)
         if path.is_dir():
@@ -111,22 +126,28 @@ def collect_files(paths, recursive: bool) -> tuple[list[Path], list[Skipped]]:
             try:
                 children = sorted(walker)
             except OSError:
-                skipped.append(Skipped(path, "could not be read"))
+                note_skipped(path, "could not be read")
                 continue
             for child in children:
                 if child.is_dir() or is_map_filename(child.name):
                     continue
                 if child.suffix.lower() in IMAGE_EXTENSIONS:
-                    files.append(child)
+                    key = os.path.abspath(child)
+                    if key not in seen:
+                        seen.add(key)
+                        files.append(child)
                 else:
-                    skipped.append(Skipped(child, "unsupported file type"))
+                    note_skipped(child, "unsupported file type")
         elif path.is_file():
             if path.suffix.lower() in IMAGE_EXTENSIONS:
-                files.append(path)
+                key = os.path.abspath(path)
+                if key not in seen:
+                    seen.add(key)
+                    files.append(path)
             else:
-                skipped.append(Skipped(path, "unsupported file type"))
+                note_skipped(path, "unsupported file type")
         else:
-            skipped.append(Skipped(path, "not found"))
+            note_skipped(path, "not found")
     return files, skipped
 
 
@@ -167,10 +188,14 @@ def build_plan(paths, *, recursive: bool = False,
         if problem is not None:
             raise PlanError(
                 f"{problem}. Check the --pattern and --prefix options.")
-        groups.setdefault((str(path.parent), base), []).append(item)
+        # Sequence suffixes are per full target name: a .jpg and a
+        # .png taken in the same second do not compete for one name,
+        # so the group key includes the extension.
+        groups.setdefault(
+            (str(path.parent), base, path.suffix.lower()), []).append(item)
 
     entries: list[PlanEntry] = []
-    for (_parent, base), items in groups.items():
+    for (_parent, base, _ext), items in groups.items():
         for index, (path, taken, source) in enumerate(items):
             suffix = "" if index == 0 else f"_{index + 1}"
             target = path.parent / f"{base}{suffix}{path.suffix.lower()}"
@@ -181,9 +206,12 @@ def build_plan(paths, *, recursive: bool = False,
     for entry in entries:
         if entry.target == entry.source:
             entry.status = "unchanged"
-        elif entry.target.exists():
+        elif os.path.lexists(entry.target):
             # Never overwrite — not even a file that is itself about
-            # to be renamed away. Conservative on purpose.
+            # to be renamed away. Conservative on purpose. lexists
+            # also counts a dangling symlink as taken: exists() would
+            # call it free, and the rename would silently replace the
+            # link.
             entry.status = "collision"
     plan.entries = entries
     return plan
