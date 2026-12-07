@@ -94,7 +94,9 @@ def apply_plan(plan: Plan) -> ApplyResult:
         for entry in plan.entries:
             if entry.status != "rename":
                 continue
-            if entry.target.exists():
+            if os.path.lexists(entry.target):
+                # lexists, not exists: a dangling symlink counts as
+                # taken too, or the rename would silently replace it.
                 result.failed.append((
                     entry,
                     "a file with that name appeared after the plan "
@@ -132,7 +134,9 @@ def load_map(map_path) -> list[tuple[str, str]]:
     """
     map_path = Path(map_path)
     try:
-        with open(map_path, newline="", encoding="utf-8") as handle:
+        # utf-8-sig: a map that went through a spreadsheet editor may
+        # have picked up a byte-order mark; that alone is not damage.
+        with open(map_path, newline="", encoding="utf-8-sig") as handle:
             reader = csv.DictReader(handle)
             if (reader.fieldnames is None
                     or "old" not in reader.fieldnames
@@ -189,9 +193,11 @@ def undo_map(map_path) -> UndoResult:
         if current.is_dir():
             result.problems.append(
                 (new_name, "that name now belongs to a folder"))
-        elif not current.exists():
+        elif not os.path.lexists(current):
             result.problems.append((new_name, "file not found"))
-        elif original.exists():
+        elif os.path.lexists(original):
+            # lexists: even a dangling symlink with the original name
+            # is never silently replaced.
             result.problems.append(
                 (new_name, f"{old_name} already exists"))
         else:
