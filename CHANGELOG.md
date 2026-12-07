@@ -7,6 +7,28 @@ format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic
 Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-07
+
+### Fixed
+
+- A dangling symbolic link with the target name was treated as free
+  space — the plan, the re-check just before each rename, and
+  `--undo` all used `exists()`, which is false for a link whose
+  target is missing — and would have been silently replaced. All
+  three now treat any directory entry with that name, link or not,
+  as taken.
+- Photos with different extensions taken in the same second no
+  longer receive sequence suffixes meant for true name collisions:
+  a lone `.png` could be named `..._153022_2.png` only because a
+  `.jpg` shared its second. Suffixes are now assigned per full
+  target name.
+- Passing the same folder or file twice no longer plans every file
+  twice. The duplicate entry could only fail, because the first
+  rename had already moved the file.
+- An undo map saved with a UTF-8 byte-order mark — the usual result
+  of opening it in a spreadsheet editor — is accepted again instead
+  of being refused as damaged.
+
 ## [0.1.0] - 2026-12-05
 
 First release.
