@@ -89,7 +89,8 @@ photo-rename ~/Pictures --recursive --apply
   original extension is kept, lowercased.
 - Several photos taken in the same second get sequence suffixes:
   `..._153022.jpg`, `..._153022_2.jpg`, `..._153022_3.jpg`, in the
-  order they were taken.
+  order they were taken. Files with different extensions do not
+  compete for a name, so they never take each other's suffixes.
 - A file that already has exactly the name it would get is left
   alone, so running the tool twice in a row is a harmless no-op.
 - **PNG and WebP** files, and JPEGs with no readable EXIF date, are
@@ -125,7 +126,8 @@ casual about. The rules:
 - **Nothing is ever overwritten.** If the name a photo would get is
   already taken, that photo is reported as a *collision* and skipped.
   The check happens again immediately before each rename, so a file
-  that appears at the last second is safe too.
+  that appears at the last second is safe too. A symbolic link with
+  that name counts as taken, even if it points nowhere.
 - **Names are checked for Windows legality before anything runs.**
   If your `--pattern` or `--prefix` would produce a name containing
   characters Windows forbids (`< > : " / \ | ? *`), a name ending in
