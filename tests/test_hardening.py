@@ -285,3 +285,69 @@ def test_scope_line_names_what_will_be_touched(tmp_path, capsys):
     assert "Scope:" in out
     assert "Only image files" in out
     assert "song.mp3 - skipped" in out
+
+
+# ------------------------------------------- dangling symlink safety
+
+def test_dangling_symlink_at_target_is_a_collision(tmp_path):
+    _jpeg(tmp_path / "IMG_1.jpg")
+    target = tmp_path / "2026-08-14_153022.jpg"
+    os.symlink("/nonexistent-target", target)
+    plan = build_plan([str(tmp_path)])
+    assert [e.status for e in plan.entries] == ["collision"]
+    result = apply_plan(plan)
+    assert result.renamed == []
+    assert target.is_symlink()
+    assert (tmp_path / "IMG_1.jpg").exists()
+
+
+def test_dangling_symlink_appearing_after_plan_blocks_rename(tmp_path):
+    _jpeg(tmp_path / "IMG_1.jpg")
+    plan = build_plan([str(tmp_path)])
+    os.symlink("/nonexistent-target", tmp_path / "2026-08-14_153022.jpg")
+    result = apply_plan(plan)
+    assert result.renamed == []
+    assert len(result.failed) == 1
+    assert (tmp_path / "2026-08-14_153022.jpg").is_symlink()
+
+
+def test_undo_never_replaces_a_dangling_symlink(tmp_path):
+    _jpeg(tmp_path / "IMG_1.jpg")
+    assert main([str(tmp_path), "--apply"]) == 0
+    os.symlink("/nonexistent-target", tmp_path / "IMG_1.jpg")
+    result = undo_map(tmp_path / "photo-rename-map.csv")
+    assert result.restored == []
+    assert len(result.problems) == 1
+    assert (tmp_path / "IMG_1.jpg").is_symlink()
+    assert (tmp_path / "2026-08-14_153022.jpg").exists()
+
+
+# ------------------------------------------- naming and plan hygiene
+
+def test_same_second_different_extension_gets_no_suffix(tmp_path):
+    _jpeg(tmp_path / "a.jpg")
+    png = tmp_path / "b.png"
+    png.write_bytes(build_png())
+    stamp = datetime(2026, 8, 14, 15, 30, 22).timestamp()
+    os.utime(png, (stamp, stamp))
+    plan = build_plan([str(tmp_path)])
+    targets = sorted(e.target.name for e in plan.entries)
+    assert targets == ["2026-08-14_153022.jpg", "2026-08-14_153022.png"]
+
+
+def test_same_folder_given_twice_plans_each_file_once(tmp_path):
+    _jpeg(tmp_path / "IMG_1.jpg")
+    plan = build_plan([str(tmp_path), str(tmp_path)])
+    assert len(plan.entries) == 1
+    assert main([str(tmp_path), str(tmp_path), "--apply"]) == 0
+    assert (tmp_path / "2026-08-14_153022.jpg").exists()
+
+
+def test_undo_accepts_map_with_byte_order_mark(tmp_path):
+    _jpeg(tmp_path / "IMG_1.jpg")
+    assert main([str(tmp_path), "--apply"]) == 0
+    map_path = tmp_path / "photo-rename-map.csv"
+    map_path.write_bytes(b"\xef\xbb\xbf" + map_path.read_bytes())
+    result = undo_map(map_path)
+    assert result.problems == []
+    assert (tmp_path / "IMG_1.jpg").exists()
