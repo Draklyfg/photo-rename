@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "photo-rename"
-version = "0.1.0"
+version = "0.1.1"
 description = "Rename photos by the date and time they were taken, straight from EXIF. Dry run by default, undoable, no uploads."
 readme = "README.md"
 requires-python = ">=3.11"
