@@ -351,3 +351,12 @@ def test_undo_accepts_map_with_byte_order_mark(tmp_path):
     result = undo_map(map_path)
     assert result.problems == []
     assert (tmp_path / "IMG_1.jpg").exists()
+
+
+def test_help_does_not_crash_on_pattern_percent_signs(capsys):
+    # argparse %-expands help strings; the default pattern is full of
+    # strftime % codes, which used to make --help die with ValueError.
+    with pytest.raises(SystemExit) as excinfo:
+        main(["--help"])
+    assert excinfo.value.code == 0
+    assert "%Y-%m-%d_%H%M%S" in capsys.readouterr().out
