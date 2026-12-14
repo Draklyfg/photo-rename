@@ -6,6 +6,14 @@
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)，
 版本号遵循[语义化版本](https://semver.org/spec/v2.0.0.html)。
 
+## [0.1.2] - 2026-12-14
+
+### 修复
+
+- `--help` 不再甩堆栈崩溃：默认命名模式（`%Y-%m-%d_%H%M%S`）被拼进
+  `--pattern` 的帮助文本，而 argparse 会对帮助文本做 % 展开，strftime
+  代码被当成了格式符。显示时百分号已转义，模式本身不变。
+
 ## [0.1.1] - 2026-12-07
 
 ### 修复
