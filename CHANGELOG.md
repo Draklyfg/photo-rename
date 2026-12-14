@@ -7,6 +7,16 @@ format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic
 Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.2] - 2026-12-14
+
+### Fixed
+
+- `--help` crashed with a traceback instead of printing usage: the
+  default name pattern (`%Y-%m-%d_%H%M%S`) was interpolated into the
+  `--pattern` help text, and argparse %-expands help strings, so the
+  strftime codes were read as format specifiers. The percent signs
+  are now escaped for display; the pattern itself is unchanged.
+
 ## [0.1.1] - 2026-12-07
 
 ### Fixed
