@@ -85,7 +85,10 @@ def main(argv=None) -> int:
                         help="recurse into sub-folders")
     parser.add_argument("--pattern", default=DEFAULT_PATTERN,
                         help="strftime-style name pattern "
-                             f"(default: {DEFAULT_PATTERN})")
+                             # argparse %-expands help text, so the
+                             # pattern's own % signs must be doubled
+                             # or --help crashes with ValueError.
+                             f"(default: {DEFAULT_PATTERN.replace('%', '%%')})")
     parser.add_argument("--prefix", default="",
                         help="text to put in front of every new name")
     parser.add_argument("--by-mtime", action="store_true",
